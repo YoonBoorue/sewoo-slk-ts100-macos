@@ -18,7 +18,7 @@ jobs:
           test "$(stat -f '%Su %Sp' "$filter")" = "root -rwxr-xr-x"
           cmp SEWOO-SLK-TS100-Open.ppd "$ppd"
           cupstestppd -v "$ppd"
-          lipo -verify_arch x86_64 arm64 "$filter"
+          lipo "$filter" -verify_arch x86_64 arm64
           cp "$filter" ./rastertots100
       - name: Compare the native and Python print streams
         run: python3 -m unittest discover -s tests -v

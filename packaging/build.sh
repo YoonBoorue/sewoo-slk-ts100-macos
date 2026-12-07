@@ -14,7 +14,7 @@ xcrun clang -O2 -Wall -Wextra -arch x86_64 -mmacosx-version-min=10.13 rastertots
 xcrun clang -O2 -Wall -Wextra -arch arm64 -mmacosx-version-min=11.0 rastertots100.c -lcups -lm -o "$stage/apple"
 xcrun lipo -create "$stage/intel" "$stage/apple" -output "$filter"
 codesign --force --sign - --identifier io.github.yoonboorue.slk-ts100.filter "$filter"
-xcrun lipo -verify_arch x86_64 arm64 "$filter"
+xcrun lipo "$filter" -verify_arch x86_64 arm64
 codesign --verify --all-architectures --strict "$filter"
 chmod 755 "$filter"
 install -m 644 SEWOO-SLK-TS100-Open.ppd "$ppd_dir/"
