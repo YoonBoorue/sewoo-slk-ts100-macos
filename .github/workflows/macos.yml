@@ -1,0 +1,22 @@
+name: macOS print driver
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build native filter
+        run: make
+      - name: Install filter and validate printer description
+        run: |
+          sudo make install
+          cupstestppd -v SEWOO-SLK-TS100-Open.ppd
+      - name: Compare the native and Python print streams
+        run: python3 -m unittest discover -s tests -v
+      - name: Render a PDF through the macOS print pipeline
+        run: |
+          python3 tests/make_pdf.py "$RUNNER_TEMP/receipt.pdf"
+          /usr/sbin/cupsfilter -e -p SEWOO-SLK-TS100-Open.ppd -m printer/ts100 "$RUNNER_TEMP/receipt.pdf" > "$RUNNER_TEMP/output.bin"
+          python3 -c 'import pathlib, sys; d=pathlib.Path(sys.argv[1]).read_bytes(); assert d.startswith(bytes.fromhex("1b401d55420118")) and d.endswith(bytes.fromhex("1d564200"))' "$RUNNER_TEMP/output.bin"
