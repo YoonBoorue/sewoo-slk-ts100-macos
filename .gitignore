@@ -2,3 +2,4 @@ __pycache__/
 rastertots100
 tests/fixture
 .DS_Store
+dist/

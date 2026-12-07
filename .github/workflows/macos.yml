@@ -7,16 +7,31 @@ jobs:
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
-      - name: Build native filter
-        run: make
-      - name: Install filter and validate printer description
+      - name: Build universal installer
+        run: bash packaging/build.sh 1.0.0
+      - name: Install the exact distribution package and validate both files
         run: |
-          sudo make install
-          cupstestppd -v SEWOO-SLK-TS100-Open.ppd
+          sudo /usr/sbin/installer -pkg dist/SEWOO-SLK-TS100-macOS.pkg -target /
+          filter=/Library/Printers/SEWOOOpen/SLKTS100/rastertots100
+          ppd=/Library/Printers/PPDs/Contents/Resources/SEWOO-SLK-TS100-Open.ppd
+          pkgutil --pkg-info io.github.yoonboorue.slk-ts100.driver
+          test "$(stat -f '%Su %Sp' "$filter")" = "root -rwxr-xr-x"
+          cmp SEWOO-SLK-TS100-Open.ppd "$ppd"
+          cupstestppd -v "$ppd"
+          lipo -verify_arch x86_64 arm64 "$filter"
+          cp "$filter" ./rastertots100
       - name: Compare the native and Python print streams
         run: python3 -m unittest discover -s tests -v
       - name: Render a PDF through the macOS print pipeline
         run: |
-          python3 tests/make_pdf.py "$RUNNER_TEMP/receipt.pdf"
-          /usr/sbin/cupsfilter -e -p SEWOO-SLK-TS100-Open.ppd -m printer/ts100 "$RUNNER_TEMP/receipt.pdf" > "$RUNNER_TEMP/output.bin"
+          python3 tests/make_pdf.py dist/TS100-test.pdf
+          /usr/sbin/cupsfilter -e -p /Library/Printers/PPDs/Contents/Resources/SEWOO-SLK-TS100-Open.ppd -m printer/ts100 dist/TS100-test.pdf > "$RUNNER_TEMP/output.bin"
           python3 -c 'import pathlib, sys; d=pathlib.Path(sys.argv[1]).read_bytes(); assert d.startswith(bytes.fromhex("1b401d55420118")) and d.endswith(bytes.fromhex("1d564200"))' "$RUNNER_TEMP/output.bin"
+      - name: Write checksums
+        working-directory: dist
+        run: shasum -a 256 SEWOO-SLK-TS100-macOS.pkg TS100-test.pdf > SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ts100-macos-installer
+          path: dist/
+          if-no-files-found: error
